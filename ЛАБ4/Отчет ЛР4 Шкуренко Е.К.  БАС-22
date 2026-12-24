@@ -1,0 +1,196 @@
+# Шкуренко Е.К. БАС-22 Лабораторная №4 (Вариант 1)
+
+# Задание 1. Обобщённые типы
+
+## Задача 2. Без null (Хранилище)
+
+### Текст задачи
+Создайте сущность Хранилище:
+- Хранит один произвольный объект.
+- Неизменяемо.
+- Объект кладётся при создании (может быть null).
+- get возвращает значение; если null — альтернативу.
+- Тип задаётся при создании.
+
+Выполнить:
+- Хранилище чисел с null → альтернатива 0
+- Хранилище чисел с 99 → альтернатива -1
+- Хранилище строк с null → «default»
+- Хранилище строк с «hello» → «hello world»
+
+### Алгоритм решения
+Класс `Storage<T>` с final-полем. Метод `get(T alternative)` проверяет null.
+
+```java
+public class Storage<T> {
+    private final T value;
+
+    public Storage(T value) {
+        this.value = value;
+    }
+
+    public T get(T alternative) {
+        if (value == null) return alternative;
+        return value;
+    }
+}
+```
+
+---
+
+## Задача 5. Обобщённая линия
+
+### Текст задачи
+Измените Линию так, чтобы:
+- При создании можно указать тип точки (2D или 3D).
+- get/set работают с указанным типом.
+- Граница стирания — не хуже двумерной точки.
+
+Создать и вывести линию в трёхмерном пространстве.
+
+### Алгоритм решения
+```java
+public class GenericLine<T extends Point> {
+    private T start;
+    private T end;
+
+    public GenericLine(T start, T end) {
+        this.start = start;
+        this.end = end;
+    }
+    // getStart, setStart, getEnd, setEnd, toString
+}
+```
+
+Демонстрация: `GenericLine<Point3D>` с точками {1;2;3} и {4;5;6}.
+
+---
+
+# Задание 2. Параметризации. Маски типов
+
+## Задача 1. Сдвинуть линию
+
+### Текст задачи
+Метод, принимающий Линию (с любой допустимой параметризацией) и сдвигающий точку начала на 10 единиц по оси X.  
+Если X был 5 → 15; если X был -7 → -17.
+
+### Алгоритм решения
+Метод принимает `GenericLine<? extends Point>` (или `<T extends Point>`).  
+Если X ≥ 0 — прибавляем 10, иначе вычитаем 10.
+
+```java
+public static <T extends Point> void shiftLine(GenericLine<T> line) {
+    T start = line.getStart();
+    double x = start.getX();
+    if (x >= 0) start.setX(x + 10);
+    else        start.setX(x - 10);
+}
+```
+
+---
+
+# Задание 3. Обобщённые методы
+
+## Задача 1. Функция (map)
+
+### Текст задачи
+Метод принимает список типа T и объект с методом apply.  
+Применяет apply к каждому элементу, возвращает список типа P.
+
+Примеры:
+1. ["qwerty","asdfg","zx"] → длины [6,5,2]
+2. [1,-3,7] → абсолютные [1,3,7]
+3. список массивов → список максимумов
+
+### Алгоритм решения
+Интерфейс `ApplyFunction<T,P>` с методом `apply`.  
+Простой цикл по списку.
+
+```java
+public static <T, P> List<P> map(List<T> list, ApplyFunction<T, P> f) {
+    List<P> result = new ArrayList<>();
+    for (T item : list) {
+        result.add(f.apply(item));
+    }
+    return result;
+}
+```
+
+---
+
+## Задача 2. Фильтр
+
+### Текст задачи
+Метод принимает список T и объект с методом test (T → boolean).  
+Возвращает новый список T, где остались только прошедшие проверку.
+
+Примеры:
+1. строки длиной ≥ 3
+2. только отрицательные числа
+3. массивы без положительных элементов
+
+### Алгоритм решения
+```java
+public static <T> List<T> filter(List<T> list, TestFunction<T> test) {
+    List<T> result = new ArrayList<>();
+    for (T item : list) {
+        if (test.test(item)) result.add(item);
+    }
+    return result;
+}
+```
+
+---
+
+## Задача 3. Сокращение (reduce)
+
+### Текст задачи
+Метод сводит список T к одному значению T с помощью переданной операции.  
+Если список пуст — не возвращать null и не бросать ошибку (передаём значение по умолчанию).
+
+Примеры: склейка строк, сумма чисел, общее число элементов во вложенных списках.
+
+### Алгоритм решения
+```java
+public static <T> T reduce(List<T> list, ReduceFunction<T> f, T nullValue) {
+    if (list == null || list.isEmpty()) return nullValue;
+    T acc = list.get(0);
+    for (int i = 1; i < list.size(); i++) {
+        acc = f.reduce(acc, list.get(i));
+    }
+    return acc;
+}
+```
+
+---
+
+## Задача 4. Коллекционирование
+
+### Текст задачи
+Метод возвращает коллекцию типа P со значениями типа T.  
+Принимает: список, способ создания коллекции, способ добавления элемента.
+
+Примеры:
+1. разбить числа на положительные / отрицательные
+2. сгруппировать строки по длине
+3. набор без дубликатов (Set)
+
+### Алгоритм решения
+Два простых интерфейса: `SupplierFunction<P>` (создать коллекцию) и `BiConsumerFunction<P,T>` (добавить элемент).
+
+```java
+public static <T, P> P collect(List<T> list,
+                               SupplierFunction<P> supplier,
+                               BiConsumerFunction<P, T> consumer) {
+    P collection = supplier.get();
+    for (T item : list) {
+        consumer.accept(collection, item);
+    }
+    return collection;
+}
+```
+
+---
+
+Все классы и демонстрация находятся в каталоге `Java/ЛАБ4`.  
+
